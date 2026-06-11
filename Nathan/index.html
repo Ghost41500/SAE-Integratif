@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cartographie LoRaWAN — IUT Béziers</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0a0e1a; color: #e0e8ff; font-family: Arial, sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    header { padding: 12px 24px; background: linear-gradient(90deg, #0a0e1a, #0d1530, #0a0e1a); border-bottom: 1px solid #1e3a6e; display: flex; align-items: center; gap: 20px; z-index: 1000; }
+    .logo { font-family: Arial, monospace; font-size: 11px; color: #3b82f6; letter-spacing: 2px; text-transform: uppercase; opacity: 0.8; }
+    h1 { font-size: 20px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: #fff; flex: 1; font-family: Arial, sans-serif; }
+    h1 span { color: #3b82f6; }
+    .stats { display: flex; gap: 24px; }
+    .stat { text-align: center; }
+    .stat-val { font-family: Arial, monospace; font-size: 18px; color: #3b82f6; display: block; }
+    .stat-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: #4a6fa5; font-family: Arial, sans-serif; }
+    .stat-heure { font-family: Arial, monospace; font-size: 10px; color: #3b82f6; letter-spacing: 1px; }
+    .main { display: flex; flex: 1; overflow: hidden; position: relative; }
+    #map { flex: 1; height: 100%; }
+    .panel { width: 280px; background: #0d1530; border-left: 1px solid #1e3a6e; display: flex; flex-direction: column; overflow-y: auto; }
+    .panel-section { padding: 16px; border-bottom: 1px solid #1a2d55; }
+    .panel-title { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: #4a6fa5; margin-bottom: 12px; font-family: Arial, sans-serif; }
+    .legende { display: flex; flex-direction: column; gap: 6px; }
+    .legende-item { display: flex; align-items: center; gap: 10px; font-size: 13px; font-family: Arial, sans-serif; }
+    .legende-color { width: 32px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+    .mesures-list { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .mesure-item { background: #0a0e1a; border: 1px solid #1a2d55; border-radius: 4px; padding: 8px 10px; font-family: Arial, sans-serif; font-size: 11px; cursor: pointer; transition: border-color 0.2s; }
+    .mesure-item:hover { border-color: #3b82f6; }
+    .mesure-nom { font-size: 12px; color: #e0e8ff; font-weight: bold; margin-bottom: 2px; }
+    .mesure-rssi { font-size: 14px; font-weight: bold; }
+    .rssi-fort        { color: #22c55e; }
+    .rssi-bon         { color: #facc15; }
+    .rssi-moyen       { color: #f97316; }
+    .rssi-tres-faible { color: #ef4444; }
+    .mesure-coords { color: #4a6fa5; font-size: 10px; margin-top: 2px; }
+    .empty-msg { font-size: 12px; color: #2a4070; text-align: center; padding: 16px 0; font-family: Arial, sans-serif; }
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #0a0e1a; }
+    ::-webkit-scrollbar-thumb { background: #1e3a6e; border-radius: 2px; }
+    #btn-surbrillance {
+      position: absolute;
+      bottom: 24px;
+      right: 300px;
+      z-index: 1000;
+      background: rgba(13, 21, 48, 0.92);
+      border: 1px solid #3b82f6;
+      color: #3b82f6;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      padding: 10px 18px;
+      border-radius: 8px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #btn-surbrillance:hover { background: #3b82f6; color: #fff; }
+    #btn-surbrillance.actif { background: #3b82f6; color: #fff; border-color: #60a5fa; box-shadow: 0 0 16px rgba(59,130,246,0.5); }
+    #btn-surbrillance .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="logo">// LoRaWAN · 868 MHz · TTN</div>
+    <h1>Carto <span>Résonance</span></h1>
+  </div>
+  <div class="stats">
+    <div class="stat">
+      <span class="stat-val" id="nb-points">0</span>
+      <span class="stat-heure" id="stat-heure">--:--:--</span>
+    </div>
+    <div class="stat"><span class="stat-val" id="rssi-min">—</span><span class="stat-label">RSSI min</span></div>
+    <div class="stat"><span class="stat-val" id="rssi-max">—</span><span class="stat-label">RSSI max</span></div>
+    <div class="stat"><span class="stat-val" id="rssi-moy">—</span><span class="stat-label">RSSI moy</span></div>
+  </div>
+</header>
+<div class="main">
+  <div id="map"></div>
+
+  <button id="btn-surbrillance" onclick="toggleSurbrillance()">
+    <span class="dot"></span> Points visibles
+  </button>
+
+  <div class="panel">
+    <div class="panel-section">
+      <div class="panel-title">// Légende RSSI</div>
+      <div class="legende">
+        <div class="legende-item">
+          <div class="legende-color" style="background:linear-gradient(90deg,#22c55e,#4ade80)"></div>
+          <span>&gt; -70 dBm — Excellent</span>
+        </div>
+        <div class="legende-item">
+          <div class="legende-color" style="background:linear-gradient(90deg,#facc15,#fde047)"></div>
+          <span>-70 à -85 dBm — Bon</span>
+        </div>
+        <div class="legende-item">
+          <div class="legende-color" style="background:linear-gradient(90deg,#f97316,#fb923c)"></div>
+          <span>-85 à -100 dBm — Moyen</span>
+        </div>
+        <div class="legende-item">
+          <div class="legende-color" style="background:linear-gradient(90deg,#ef4444,#f87171)"></div>
+          <span>&lt; -100 dBm — Faible</span>
+        </div>
+      </div>
+    </div>
+    <div class="panel-section">
+      <div class="panel-title">// Mesures</div>
+      <div class="mesures-list" id="mesures-list">
+        <div class="empty-msg">En attente de données...</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const IUT_LAT = 43.34670791591795;
+  const IUT_LON = 3.2225833777568456;
+  const ZOOM    = 18;
+
+  const map = L.map('map', { center: [IUT_LAT, IUT_LON], zoom: ZOOM });
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '© Esri — Source: Esri, Maxar, Earthstar Geographics',
+    maxZoom: 19
+  }).addTo(map);
+
+  const iutIcon = L.divIcon({
+    className: '',
+    html: `<div style="background:#3b82f6;border:3px solid #fff;border-radius:50%;width:16px;height:16px;box-shadow:0 0 12px #3b82f6;"></div>`,
+    iconSize: [16,16], iconAnchor: [8,8]
+  });
+  L.marker([IUT_LAT, IUT_LON], { icon: iutIcon }).bindPopup('<b>🏫 IUT Béziers</b><br>Gateway LoRaWAN').addTo(map);
+
+  let heatLayer  = null;
+  let markers    = [];
+  let donneesAll = [];
+  let surbrillanceActive = false;
+
+  function couleur(rssi) {
+    if (rssi > -70)  return '#22c55e';  // vert
+    if (rssi > -85)  return '#facc15';  // jaune
+    if (rssi > -100) return '#f97316';  // orange
+    return '#ef4444';                   // rouge
+  }
+
+  function classe(rssi) {
+    if (rssi > -70)  return 'rssi-fort';
+    if (rssi > -85)  return 'rssi-bon';
+    if (rssi > -100) return 'rssi-moyen';
+    return 'rssi-tres-faible';
+  }
+
+  function intensite(rssi) { return Math.max(0, Math.min(1, (rssi + 110) / 60)); }
+
+  function parseCSV(texte) {
+    const lignes = texte.trim().split('\n');
+    if (lignes.length < 2) return [];
+    const h = lignes[0].split(',').map(x => x.trim().toLowerCase().replace(/"/g,''));
+    const iLat  = h.findIndex(x => x.includes('lat'));
+    const iLon  = h.findIndex(x => x.includes('lon'));
+    const iRssi = h.findIndex(x => x.includes('rssi'));
+    const iNom  = h.findIndex(x => x.includes('nom'));
+    const iTime = h.findIndex(x => x.includes('time') || x.includes('date'));
+    if (iLat < 0 || iLon < 0 || iRssi < 0) return [];
+    const data = [];
+    for (let i = 1; i < lignes.length; i++) {
+      const c = lignes[i].split(',');
+      const lat  = parseFloat(c[iLat]);
+      const lon  = parseFloat(c[iLon]);
+      const rssi = parseInt(c[iRssi]);
+      const nom  = iNom  >= 0 ? c[iNom].trim() : '';
+      const ts   = iTime >= 0 ? c[iTime].trim() : '';
+      if (!isNaN(lat) && !isNaN(lon) && !isNaN(rssi))
+        data.push({ lat, lon, rssi, nom, ts });
+    }
+    return data;
+  }
+
+  function construireMarker(d, surbrille) {
+    const c = couleur(d.rssi);
+    const aNom = d.nom && d.nom.length > 0;
+    let taille, opacity, border, shadow;
+    if (surbrille) {
+      taille  = aNom ? 18 : 14;
+      opacity = '1';
+      border  = '3px solid #fff';
+      shadow  = `0 0 14px ${c}, 0 0 28px ${c}`;
+    } else {
+      taille  = aNom ? 14 : 8;
+      opacity = aNom ? '1' : '0.5';
+      border  = aNom ? '2px solid #fff' : '1px solid rgba(255,255,255,0.4)';
+      shadow  = aNom ? `0 0 8px ${c}` : 'none';
+    }
+    return L.divIcon({
+      className: '',
+      html: `<div style="width:${taille}px;height:${taille}px;background:${c};opacity:${opacity};border:${border};border-radius:50%;box-shadow:${shadow};transition:all 0.3s;"></div>`,
+      iconSize: [taille, taille],
+      iconAnchor: [taille/2, taille/2]
+    });
+  }
+
+  function afficher(data, surbrille) {
+    if (heatLayer) { map.removeLayer(heatLayer); heatLayer = null; }
+    markers.forEach(m => map.removeLayer(m));
+    markers = [];
+    if (!data.length) return;
+
+    heatLayer = L.heatLayer(
+      data.map(d => [d.lat, d.lon, intensite(d.rssi)]),
+      { radius: 50, blur: 40, maxZoom: 19, max: 1.0,
+        gradient: { 0.0:'#ef4444', 0.35:'#f97316', 0.65:'#facc15', 1.0:'#22c55e' } }
+    ).addTo(map);
+
+    data.forEach((d, i) => {
+      const c = couleur(d.rssi);
+      const aNom = d.nom && d.nom.length > 0;
+      const icon = construireMarker(d, surbrille);
+      const nomLabel = aNom ? `<b>${d.nom}</b><br>` : '';
+      const m = L.marker([d.lat, d.lon], { icon })
+        .bindPopup(`${nomLabel}<span style="font-family:Arial;font-size:14px;color:${c}">${d.rssi} dBm</span><br><small style="color:#888">${d.lat}, ${d.lon}</small><br><small style="color:#888">${d.ts}</small>`)
+        .addTo(map);
+      markers.push(m);
+    });
+
+    const rssis = data.map(d => d.rssi);
+    document.getElementById('nb-points').textContent = data.length;
+    document.getElementById('rssi-min').textContent  = Math.min(...rssis) + ' dBm';
+    document.getElementById('rssi-max').textContent  = Math.max(...rssis) + ' dBm';
+    document.getElementById('rssi-moy').textContent  = Math.round(rssis.reduce((a,b)=>a+b,0)/rssis.length) + ' dBm';
+
+    const liste = document.getElementById('mesures-list');
+    liste.innerHTML = '';
+    const avecNom = data.filter(d => d.nom && d.nom.length > 0);
+    if (avecNom.length === 0) {
+      liste.innerHTML = '<div class="empty-msg">Aucun point nommé</div>';
+      return;
+    }
+    avecNom.forEach(d => {
+      const idx = data.indexOf(d);
+      const div = document.createElement('div');
+      div.className = 'mesure-item';
+      div.innerHTML = `
+        <div class="mesure-nom">${d.nom}</div>
+        <span class="mesure-rssi ${classe(d.rssi)}">${d.rssi} dBm</span>
+        <div class="mesure-coords">${d.lat.toFixed(6)}, ${d.lon.toFixed(6)}</div>
+      `;
+      div.onclick = () => { map.setView([d.lat, d.lon], 19); markers[idx].openPopup(); };
+      liste.appendChild(div);
+    });
+  }
+
+  function toggleSurbrillance() {
+    surbrillanceActive = !surbrillanceActive;
+    const btn = document.getElementById('btn-surbrillance');
+    if (surbrillanceActive) {
+      btn.classList.add('actif');
+      btn.innerHTML = '<span class="dot"></span> Surbrillance ON';
+    } else {
+      btn.classList.remove('actif');
+      btn.innerHTML = '<span class="dot"></span> Points visibles';
+    }
+    if (donneesAll.length > 0) afficher(donneesAll, surbrillanceActive);
+  }
+
+  function chargerCSV() {
+    fetch('/carto/mesures.csv?t=' + Date.now())
+      .then(r => { if (!r.ok) throw new Error(); return r.text(); })
+      .then(texte => {
+        const data = parseCSV(texte);
+        donneesAll = data;
+        afficher(data, surbrillanceActive);
+      })
+      .catch(() => {});
+  }
+
+  setInterval(() => {
+    document.getElementById('stat-heure').textContent = new Date().toLocaleTimeString();
+  }, 1000);
+
+  chargerCSV();
+  setInterval(chargerCSV, 10000);
+</script>
+</body>
+</html>
