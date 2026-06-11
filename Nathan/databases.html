@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bases de données — Équipe 3</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --surface2: #f0f4f8;
+      --border: #e4e9f0;
+      --text-primary: #0f1923;
+      --text-secondary: #7a8799;
+      --accent: #2e8b57;
+      --accent-light: #e8f5ee;
+      --blue: #1a5fa8;
+      --blue-light: #e8f0fb;
+      --orange: #b45309;
+      --orange-light: #fff8e6;
+      --shadow-sm: 0 1px 3px rgba(15,25,35,0.06), 0 1px 2px rgba(15,25,35,0.04);
+      --shadow-md: 0 4px 16px rgba(15,25,35,0.09), 0 2px 4px rgba(15,25,35,0.04);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      padding: 2.5rem 2rem;
+    }
+
+    .wrap {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 2.5rem;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    nav a { color: var(--accent); text-decoration: none; font-weight: 500; }
+    nav a:hover { text-decoration: underline; }
+
+    .page-header {
+      margin-bottom: 2.5rem;
+      animation: fadeDown 0.5s ease both;
+    }
+    .badge-label {
+      display: inline-flex;
+      align-items: center;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      color: var(--accent);
+      background: var(--accent-light);
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 1rem;
+      letter-spacing: 0.05em;
+      font-weight: 500;
+    }
+    h1 {
+      font-size: clamp(24px, 4vw, 36px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      line-height: 1.15;
+    }
+    h1 span { color: var(--accent); }
+    .page-sub {
+      margin-top: 0.5rem;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* DB CARDS */
+    .db-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 1.5rem;
+    }
+
+    .db-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      animation: fadeUp 0.4s ease both;
+      position: relative;
+      overflow: hidden;
+    }
+    .db-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+    .db-card.influx::before { background: var(--blue); }
+    .db-card.grafana::before { background: var(--accent); }
+    .db-card:nth-child(1) { animation-delay: 0.1s; }
+    .db-card:nth-child(2) { animation-delay: 0.2s; }
+
+    .db-card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .db-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .db-icon.influx { background: var(--blue-light); }
+    .db-icon.grafana { background: var(--accent-light); }
+
+    .db-card-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+    .db-card-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    /* CREDENTIALS BLOCK */
+    .creds {
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .cred-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .cred-key {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      flex-shrink: 0;
+    }
+    .cred-val {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 12px;
+      color: var(--text-primary);
+      font-weight: 600;
+      word-break: break-all;
+      text-align: right;
+    }
+    .cred-val a {
+      color: var(--blue);
+      text-decoration: none;
+    }
+    .cred-val a:hover { text-decoration: underline; }
+    .cred-divider {
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* CTA BUTTON */
+    .db-btn {
+      display: block;
+      text-align: center;
+      padding: 0.75rem;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: opacity 0.15s, transform 0.15s;
+      letter-spacing: 0.02em;
+    }
+    .db-btn:hover { opacity: 0.88; transform: translateY(-1px); }
+    .db-btn:active { transform: scale(0.98); }
+    .db-btn.influx { background: var(--blue); color: #fff; }
+    .db-btn.grafana { background: var(--accent); color: #fff; }
+
+    /* LINKS SECTION */
+    .links-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 1.5rem;
+      animation: fadeUp 0.4s 0.3s ease both;
+    }
+
+    .link-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .link-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.75rem 1rem;
+      background: var(--surface2);
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      text-decoration: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .link-item:hover {
+      border-color: var(--accent);
+      background: var(--accent-light);
+    }
+    .link-item-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .link-item-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .link-item-url {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .link-item-arrow {
+      font-size: 16px;
+      color: var(--accent);
+      opacity: 0;
+      transition: opacity 0.15s, transform 0.15s;
+      transform: translateX(-4px);
+    }
+    .link-item:hover .link-item-arrow {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    /* COPY BUTTON */
+    .copy-btn {
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 10px;
+      color: var(--text-secondary);
+      background: var(--border);
+      border: none;
+      border-radius: 4px;
+      padding: 2px 7px;
+      cursor: pointer;
+      transition: background 0.15s;
+      flex-shrink: 0;
+    }
+    .copy-btn:hover { background: var(--accent); color: white; }
+
+    footer {
+      margin-top: 3rem;
+      text-align: center;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+      padding-bottom: 1rem;
+    }
+
+    @keyframes fadeDown {
+      from { opacity: 0; transform: translateY(-14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 600px) {
+      .db-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav>
+    <a href="index.html">← Accueil</a>
+    <span>/</span>
+    <span>Bases de données</span>
+  </nav>
+
+  <div class="page-header">
+    <div class="badge-label">04 // DONNÉES</div>
+    <h1>Bases de <span>données</span></h1>
+    <p class="page-sub">// InfluxDB · Grafana · Liens d'accès — Équipe 3</p>
+  </div>
+
+  <p class="section-title">// 01 — Accès aux bases</p>
+
+  <div class="db-grid">
+
+    <!-- INFLUXDB -->
+    <div class="db-card influx">
+      <div class="db-card-header">
+        <div class="db-icon influx">📊</div>
+        <div>
+          <div class="db-card-title">InfluxDB</div>
+          <div class="db-card-desc">Data Explorer — séries temporelles</div>
+        </div>
+      </div>
+      <div class="creds">
+        <div class="cred-row">
+          <span class="cred-key">URL</span>
+          <span class="cred-val"><a href="http://10.255.67.103:8086" target="_blank">10.255.67.103:8086</a></span>
+        </div>
+        <div class="cred-divider"></div>
+        <div class="cred-row">
+          <span class="cred-key">Login</span>
+          <span class="cred-val">
+            admin
+            <button class="copy-btn" onclick="copy('admin', this)">copier</button>
+          </span>
+        </div>
+        <div class="cred-divider"></div>
+        <div class="cred-row">
+          <span class="cred-key">Password</span>
+          <span class="cred-val">
+            ........
+            <button class="copy-btn" onclick="copy('equipe3-db', this)">copier</button>
+          </span>
+        </div>
+      </div>
+      <a href="http://10.255.67.103:8086" target="_blank" class="db-btn influx">Accéder à InfluxDB →</a>
+    </div>
+
+    <!-- GRAFANA -->
+    <div class="db-card grafana">
+      <div class="db-card-header">
+        <div class="db-icon grafana">📈</div>
+        <div>
+          <div class="db-card-title">Grafana</div>
+          <div class="db-card-desc">Dashboards — visualisation temps réel</div>
+        </div>
+      </div>
+      <div class="creds">
+        <div class="cred-row">
+          <span class="cred-key">URL</span>
+          <span class="cred-val"><a href="http://10.255.67.103:3000" target="_blank">10.255.67.103:3000</a></span>
+        </div>
+        <div class="cred-divider"></div>
+        <div class="cred-row">
+          <span class="cred-key">Login</span>
+          <span class="cred-val">
+            equipe3-db
+            <button class="copy-btn" onclick="copy('admin', this)">copier</button>
+          </span>
+        </div>
+        <div class="cred-divider"></div>
+        <div class="cred-row">
+          <span class="cred-key">Password</span>
+          <span class="cred-val">
+            ........
+            <button class="copy-btn" onclick="copy('equipe3-db', this)">copier</button>
+          </span>
+        </div>
+      </div>
+      <a href="http://10.255.67.103:3000" target="_blank" class="db-btn grafana">Accéder à Grafana →</a>
+    </div>
+
+  </div>
+
+  <p class="section-title">// 02 — Liens rapides API</p>
+
+  <div class="links-card">
+    <div class="link-list">
+
+      <a href="http://equipe3.stonevibrations.com:5000/api/data" target="_blank" class="link-item">
+        <div class="link-item-left">
+          <span class="link-item-name">API Jardin — JSON Live</span>
+          <span class="link-item-url">equipe3.stonevibrations.com:5000/api/data</span>
+        </div>
+        <span class="link-item-arrow">→</span>
+      </a>
+
+      <a href="http://equipe3.stonevibrations.com:5001/api/data" target="_blank" class="link-item">
+        <div class="link-item-left">
+          <span class="link-item-name">API NFC — JSON Live</span>
+          <span class="link-item-url">equipe3.stonevibrations.com:5001/api/data</span>
+        </div>
+        <span class="link-item-arrow">→</span>
+      </a>
+
+      <a href="http://equipe3.stonevibrations.com:5000/api/stream" target="_blank" class="link-item">
+        <div class="link-item-left">
+          <span class="link-item-name">Stream Jardin — SSE temps réel</span>
+          <span class="link-item-url">equipe3.stonevibrations.com:5000/api/stream</span>
+        </div>
+        <span class="link-item-arrow">→</span>
+      </a>
+
+      <a href="http://equipe3.stonevibrations.com:5001/api/stream" target="_blank" class="link-item">
+        <div class="link-item-left">
+          <span class="link-item-name">Stream NFC — SSE temps réel</span>
+          <span class="link-item-url">equipe3.stonevibrations.com:5001/api/stream</span>
+        </div>
+        <span class="link-item-arrow">→</span>
+      </a>
+
+    </div>
+  </div>
+
+  <footer>
+    SAE 2.04 · Préparation 404 · IUT Béziers 2025/2026 &nbsp;·&nbsp;
+    <a href="index.html" style="color:var(--accent);text-decoration:none;">← Retour accueil</a>
+  </footer>
+
+</div>
+
+<script>
+  function copy(text, btn) {
+    navigator.clipboard.writeText(text).then(() => {
+      const orig = btn.textContent;
+      btn.textContent = '✓ copié';
+      btn.style.background = 'var(--accent)';
+      btn.style.color = 'white';
+      setTimeout(() => {
+        btn.textContent = orig;
+        btn.style.background = '';
+        btn.style.color = '';
+      }, 1500);
+    });
+  }
+</script>
+</body>
+</html>
